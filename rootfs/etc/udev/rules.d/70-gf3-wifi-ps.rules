@@ -1,0 +1,3 @@
+# GF3: Wi-Fi power-save follows the power source (off on USB/charger, on on battery) - see gf3-wifi-ps
+ACTION=="add", SUBSYSTEM=="net", KERNEL=="wlan0", RUN+="/usr/local/sbin/gf3-wifi-ps"
+ACTION=="change", SUBSYSTEM=="power_supply", KERNEL=="pm8916-lbc-chgr", RUN+="/usr/local/sbin/gf3-wifi-ps"

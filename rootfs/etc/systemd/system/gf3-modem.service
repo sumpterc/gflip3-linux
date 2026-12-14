@@ -1,0 +1,13 @@
+[Unit]
+Description=GF3 cellular modem (opt-in; enable with: systemctl enable gf3-modem)
+After=rmtfs.service tqftpserv.service
+Wants=rmtfs.service tqftpserv.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/gf3-modem start
+ExecStop=/usr/local/sbin/gf3-modem stop
+
+[Install]
+WantedBy=multi-user.target

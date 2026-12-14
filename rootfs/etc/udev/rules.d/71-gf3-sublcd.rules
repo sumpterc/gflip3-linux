@@ -1,0 +1,4 @@
+# Lid panel (DTS: &blsp_spi4 display@0, compatible "alcatel,gflip3-sublcd", no kernel driver):
+# hand it to spidev so gf3-shell / gf3-lidprobe can drive it from userspace.
+ACTION=="add", SUBSYSTEM=="spi", ATTR{modalias}=="spi:gflip3-sublcd", ATTR{driver_override}="spidev", \
+  RUN+="/bin/sh -c 'modprobe spidev; echo %k > /sys/bus/spi/drivers/spidev/bind 2>/dev/null; true'"

@@ -1,0 +1,13 @@
+build/
+go/out/
+*.img
+*.ext4
+# out-of-tree module build products (kernel/sn7326)
+kernel/sn7326/*.o
+kernel/sn7326/*.ko
+kernel/sn7326/*.mod
+kernel/sn7326/*.mod.c
+kernel/sn7326/.*.cmd
+kernel/sn7326/.*.o
+kernel/sn7326/Module.symvers
+kernel/sn7326/modules.order

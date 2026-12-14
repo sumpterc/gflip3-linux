@@ -1,0 +1,178 @@
+diff --git a/sound/soc/qcom/Kconfig b/sound/soc/qcom/Kconfig
+index 28fb7fce6..de3bd1632 100644
+--- a/sound/soc/qcom/Kconfig
++++ b/sound/soc/qcom/Kconfig
+@@ -86,6 +86,13 @@ config SND_SOC_QDSP6_AFE_DAI
+ config SND_SOC_QDSP6_AFE_CLOCKS
+ 	tristate
+ 
++config SND_SOC_QDSP6_AFE_DIGCDC_CLK
++	tristate "QDSP6 AFE internal digital codec clock (MSM8909)"
++	depends on SND_SOC_QDSP6 && COMMON_CLK
++	help
++	  Common clock for the MSM8909 internal digital codec, whose core
++	  clock is owned by the modem QDSP6 and switched through AFE.
++
+ config SND_SOC_QDSP6_ADM
+ 	tristate
+ 
+diff --git a/sound/soc/qcom/qdsp6/Makefile b/sound/soc/qcom/qdsp6/Makefile
+index 473266a98..a12024eb8 100644
+--- a/sound/soc/qcom/qdsp6/Makefile
++++ b/sound/soc/qcom/qdsp6/Makefile
+@@ -7,6 +7,7 @@ obj-$(CONFIG_SND_SOC_QDSP6_CORE) += q6core.o
+ obj-$(CONFIG_SND_SOC_QDSP6_AFE) += q6afe.o
+ obj-$(CONFIG_SND_SOC_QDSP6_AFE_DAI) += q6afe-dai.o
+ obj-$(CONFIG_SND_SOC_QDSP6_AFE_CLOCKS) += q6afe-clocks.o
++obj-$(CONFIG_SND_SOC_QDSP6_AFE_DIGCDC_CLK) += q6afe-digcdc-clk.o
+ obj-$(CONFIG_SND_SOC_QDSP6_ADM) += q6adm.o
+ obj-$(CONFIG_SND_SOC_QDSP6_ROUTING) += q6routing.o
+ obj-$(CONFIG_SND_SOC_QDSP6_ASM) += q6asm.o
+diff --git a/sound/soc/qcom/qdsp6/q6afe-digcdc-clk.c b/sound/soc/qcom/qdsp6/q6afe-digcdc-clk.c
+new file mode 100644
+index 000000000..1ab81b0b9
+--- /dev/null
++++ b/sound/soc/qcom/qdsp6/q6afe-digcdc-clk.c
+@@ -0,0 +1,142 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Q6AFE "internal digital codec core" clock.
++ *
++ * On MSM8909 the digital codec (msm8916-wcd-digital) core clock is not in
++ * GCC: it is owned by the QDSP6 in the modem firmware.  The GF3 firmware
++ * rejects the old AFE_PARAM_ID_INT_DIGITAL_CDC_CLK_CONFIG (EBADPARAM for every
++ * clock root) and accepts AFE_PARAM_ID_CLOCK_SET with clock id
++ * INTERNAL_DIGITAL_CODEC_CORE, root 0.  This exposes it as a common clock so
++ * the codec driver can use it as its "mclk".
++ */
++#include <dt-bindings/sound/qcom,q6afe.h>
++#include <linux/clk-provider.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include "q6afe.h"
++
++#define DIGCDC_DEFAULT_RATE	9600000
++static ushort api = 2;
++module_param(api, ushort, 0444);
++MODULE_PARM_DESC(api, "AFE clock API: 1 = digital codec clk config (old firmware), 2 = clock set");
++
++struct q6afe_digcdc_clk {
++	struct clk_hw hw;
++	struct device *dev;
++	struct q6afe_port *port;
++	unsigned long rate;
++};
++
++#define to_digcdc(_hw) container_of(_hw, struct q6afe_digcdc_clk, hw)
++
++static int digcdc_set(struct q6afe_digcdc_clk *c, unsigned long rate)
++{
++	int ret;
++
++	if (api == 2)
++		ret = q6afe_set_lpass_clock(c->dev, Q6AFE_LPASS_CLK_ID_INTERNAL_DIGITAL_CODEC_CORE,
++					    Q6AFE_LPASS_CLK_ATTRIBUTE_COUPLE_NO,
++					    Q6AFE_LPASS_CLK_ROOT_DEFAULT, rate);
++	else	/* downstream msm8x16.c used root 5 */
++		ret = q6afe_port_set_sysclk(c->port, LPAIF_DIG_CLK, 0, 5, rate, 0);
++
++	if (ret)
++		dev_err(c->dev, "digital codec clock %lu Hz (api %u): %d\n", rate, api, ret);
++	return ret;
++}
++
++static int digcdc_prepare(struct clk_hw *hw)
++{
++	struct q6afe_digcdc_clk *c = to_digcdc(hw);
++
++	return digcdc_set(c, c->rate);
++}
++
++static void digcdc_unprepare(struct clk_hw *hw)
++{
++	digcdc_set(to_digcdc(hw), 0);
++}
++
++static unsigned long digcdc_recalc_rate(struct clk_hw *hw, unsigned long parent)
++{
++	return to_digcdc(hw)->rate;
++}
++
++static long digcdc_round_rate(struct clk_hw *hw, unsigned long rate, unsigned long *parent)
++{
++	return rate == 12288000 ? rate : DIGCDC_DEFAULT_RATE;
++}
++
++static int digcdc_set_rate(struct clk_hw *hw, unsigned long rate, unsigned long parent)
++{
++	struct q6afe_digcdc_clk *c = to_digcdc(hw);
++
++	if (rate == c->rate)
++		return 0;
++	c->rate = rate;
++	return clk_hw_is_prepared(hw) ? digcdc_set(c, rate) : 0;
++}
++
++static const struct clk_ops digcdc_ops = {
++	.prepare = digcdc_prepare,
++	.unprepare = digcdc_unprepare,
++	.recalc_rate = digcdc_recalc_rate,
++	.round_rate = digcdc_round_rate,
++	.set_rate = digcdc_set_rate,
++};
++
++static int q6afe_digcdc_clk_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct clk_init_data init = { .name = "q6afe-digcdc", .ops = &digcdc_ops };
++	struct q6afe_digcdc_clk *c;
++	int ret;
++
++	c = devm_kzalloc(dev, sizeof(*c), GFP_KERNEL);
++	if (!c)
++		return -ENOMEM;
++	c->dev = dev;
++	c->rate = DIGCDC_DEFAULT_RATE;
++	c->port = q6afe_port_get_from_id(dev, PRIMARY_MI2S_RX);
++	if (IS_ERR(c->port))
++		return dev_err_probe(dev, PTR_ERR(c->port), "no PRIMARY_MI2S_RX port\n");
++	c->hw.init = &init;
++	ret = devm_clk_hw_register(dev, &c->hw);
++	if (ret)
++		goto err;
++	ret = devm_of_clk_add_hw_provider(dev, of_clk_hw_simple_get, &c->hw);
++	if (ret)
++		goto err;
++	platform_set_drvdata(pdev, c);
++	return 0;
++err:
++	q6afe_port_put(c->port);
++	return ret;
++}
++
++static void q6afe_digcdc_clk_remove(struct platform_device *pdev)
++{
++	struct q6afe_digcdc_clk *c = platform_get_drvdata(pdev);
++
++	q6afe_port_put(c->port);
++}
++
++static const struct of_device_id q6afe_digcdc_clk_of_match[] = {
++	{ .compatible = "qcom,q6afe-digcdc-clock" },
++	{}
++};
++MODULE_DEVICE_TABLE(of, q6afe_digcdc_clk_of_match);
++
++static struct platform_driver q6afe_digcdc_clk_driver = {
++	.driver = {
++		.name = "q6afe-digcdc-clock",
++		.of_match_table = q6afe_digcdc_clk_of_match,
++	},
++	.probe = q6afe_digcdc_clk_probe,
++	.remove = q6afe_digcdc_clk_remove,
++};
++module_platform_driver(q6afe_digcdc_clk_driver);
++
++MODULE_DESCRIPTION("Q6AFE internal digital codec core clock (MSM8909)");
++MODULE_LICENSE("GPL");

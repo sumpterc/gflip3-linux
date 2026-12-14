@@ -1,0 +1,27 @@
+# action unit   - applied by tools/provision.sh in order (enable|disable|mask|unmask)
+enable dropbear.service
+enable gf3-boot-ok.service
+# gf3-shell owns tty1, the keypad (in-process T9) and display power; gf3-t9 / gf3-lid / the tty1 autologin
+# are its fallback (gf3-shell.service OnFailure= starts them).  Rollback: see README "gf3-shell".
+enable gf3-shell.service
+disable gf3-t9.service
+disable gf3-lid.service
+disable getty@tty1.service
+enable rmtfs.service
+enable tqftpserv.service
+enable systemd-networkd.service
+# Wi-Fi: gf3-wifi replaces wpa_supplicant@wlan0 (boot ordering)
+disable wpa_supplicant@wlan0.service
+disable wpa_supplicant.service
+enable gf3-wifi.service
+disable gf3-modem.service
+# resolved only runs while USB sharing is on (gf3-share starts/stops it); /etc/resolv.conf is static
+disable systemd-resolved.service
+# no unattended apt on a 370 MB phone (17 s CPU + flash at boot)
+mask apt-daily.timer
+mask apt-daily-upgrade.timer
+# Bluetooth (gf3-bt): bluetoothd + bluealsa run; radio power is gf3-bt's saved choice (AutoEnable=false).
+# bluealsa-aplay (A2DP sink -> onboard card) is off until onboard audio exists.
+enable bluetooth.service
+enable bluealsa.service
+disable bluealsa-aplay.service

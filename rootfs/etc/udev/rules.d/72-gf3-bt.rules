@@ -1,0 +1,2 @@
+# GF3: wcn36xx BT comes up unconfigured (no public address) - gf3-bt-addr.service configures it, see gf3-bt
+ACTION=="add", SUBSYSTEM=="bluetooth", KERNEL=="hci0", TAG+="systemd", ENV{SYSTEMD_WANTS}+="gf3-bt-addr.service"

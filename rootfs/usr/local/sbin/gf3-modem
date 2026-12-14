@@ -1,0 +1,24 @@
+#!/bin/sh
+# GF3 modem control (opt-in). start: load MSS PIL, boot modem, wait for QMI, set online. stop: low-power + stop.
+# Requires: rmtfs.service (patched rmtfs, file mode /var/lib/rmtfs incl. xfile->simlock), tqftpserv.service.
+set -u
+rp() { for r in /sys/class/remoteproc/remoteproc*; do [ "$(cat $r/name)" = 4080000.remoteproc ] && echo $r; done; }
+case "${1:-status}" in
+start)
+  systemctl start rmtfs tqftpserv
+  modprobe qcom_q6v5_mss || exit 1
+  for i in $(seq 1 20); do R=$(rp); [ -n "$R" ] && break; sleep 0.5; done
+  [ -n "${R:-}" ] || { echo "modem remoteproc not found"; exit 1; }
+  echo enabled > $R/recovery
+  [ "$(cat $R/state)" = running ] || echo start > $R/state
+  for i in $(seq 1 60); do qrtr-lookup 2>/dev/null | grep -q "Device Management" && break; sleep 1; done
+  qmicli -d qrtr://0 --dms-set-operating-mode=online && echo "modem online ($R)" ;;
+stop)
+  timeout 10 qmicli -d qrtr://0 --dms-set-operating-mode=low-power 2>/dev/null
+  R=$(rp); [ -n "$R" ] && { echo disabled > $R/recovery; for i in 1 2 3 4 5; do [ "$(cat $R/state)" = offline ] && break; sleep 1; echo stop > $R/state 2>/dev/null; done; }
+  echo "modem stopped" ;;
+status)
+  R=$(rp); echo "remoteproc: ${R:-none} $( [ -n "$R" ] && cat $R/state)"
+  [ -n "$R" ] && [ "$(cat $R/state)" = running ] && { timeout 15 qmicli -d qrtr://0 --dms-get-operating-mode | grep Mode; timeout 15 qmicli -d qrtr://0 --nas-get-serving-system | grep -E "Registration state|PS:"; timeout 15 qmicli -d qrtr://0 --nas-get-system-info | grep -i "reject"; } ;;
+*) echo "usage: gf3-modem start|stop|status"; exit 2 ;;
+esac

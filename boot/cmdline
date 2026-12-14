@@ -1,0 +1,1 @@
+console=tty0 loglevel=4 log_buf_len=1M printk.time=1 clk_ignore_unused pd_ignore_unused regulator_ignore_unused panic=5 androidboot.bootdevice=7824900.sdhci

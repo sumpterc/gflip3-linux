@@ -1,0 +1,43 @@
+Alcatel Go Flip 3 (4052W) - Linux-only phone
+============================================
+This phone runs Debian on a mainline kernel. KaiOS is not installed: the system, cache and recovery
+partitions were discarded when Linux took over. Firmware/NV partitions are untouched.
+
+BOOT: power on -> LK (stock, verifies the AOSP-verity signature) -> boot partition (p23) = signed Linux boot
+image -> kernel 6.12.1 + GF3 DT -> initramfs -> switch_root -> Debian 12 (/data/linux/rootfs.ext4).
+The initramfs never writes the boot or misc partitions.
+Failsafe: 3 boots without boot-ok -> initramfs rescue shell on USB ACM (no automatic KaiOS restore).
+
+ACCESS: ssh root@172.16.42.1 or picocom -b 115200 /dev/ttyACM0 (USB) | ssh over Wi-Fi once joined | tty1 on panel.
+        Default root password: gflip3 - CHANGE IT (passwd) before joining a network you do not control.
+        adb does not exist.
+
+MODEM (QMI-instrumented radio, off by default): gf3-modem start|stop|status ; qmicli -d qrtr://0 ... ;
+  qmi-nas-ssp --lte-bands 2,4,12 | --lte-bands-all | --usage data | --voice-domain cs-only  (raw QMI NAS 0x0033)
+
+RESTORE KaiOS (an EDL job from a host computer, NOT a one-liner):
+  You need your own full partition backups (system, cache, recovery, boot) taken BEFORE installing Linux.
+  1. Put the phone in EDL (05c6:9008): hardware key combo, or (last resort) boot an UNSIGNED image -> LK tamper -> 9008.
+  2. From the host, write the backed-up system, cache, recovery and boot partitions with your EDL tool, then reset.
+  Back to Linux afterwards: write the signed Linux boot image to the boot partition and reboot.
+  kaios-restore (on the phone) REFUSES unless a KaiOS system partition exists again.
+
+KEYPAD / T9 TEXT ENTRY - gf3-shell runs T9 in-process; fallback gf3-t9.service, config /etc/gf3-t9.json
+  2-9 multi-tap letters (timeout 800 ms, same key cycles, other key commits); 1 = . , ? ! - ' 1 ; 0 = space
+  hold a digit >= 600 ms = the digit;  # = mode Abc -> abc -> ABC -> 123 ;  * = symbol cycle (. , @ / : - _ ? ! * # + = & ( ) ' ")
+  BACK = delete pending char, else Backspace (repeats while held); OK = Enter; Call/SEND = Tab; MENU = Esc;
+  arrows pass through; KaiOS soft-key codes KEY_A/KEY_B -> F1/F2.  Status bar: top line of tty1 "T9 [mode] pending".
+  The daemon GRABS the raw pad; raw events are mirrored to /run/gf3-t9/raw.log.
+  Human harness: gf3-keytest (alongside T9) | gf3-keytest --raw (pauses T9, evtest on the raw pad); logs -> /data/mainline/keytest-*.log
+  Console test: /usr/local/share/gf3-t9/t9-console-test.sh.  gf3-box and its applets are static Go binaries (ARMv7);
+  python3 is NOT installed.
+
+HOST HELPER (tools/gf3 in the source repo): gf3 sh|status|push|pull|log|snapshot|flash-boot|share   (ssh gf3 = USB, gf3w = Wi-Fi)
+  USB TETHERING: gf3-share on|off|status  - host on the USB cable gets internet via the phone's Wi-Fi (NAT, DHCP
+    router+DNS 172.16.42.1). OFF by default and after reboot. The gadget re-enumerates ~2 s after a change.
+  DISPLAY: console blanks after 1 min idle (any key wakes it), and immediately on lid close
+    (lid open wakes it; keys do not while closed).  Blanked = backlight off + no SPI panel refresh.
+  BOOT/FLASH: journal is RAM-only (Storage=volatile), apt-daily timers masked, systemd-resolved runs only while
+    sharing, Wi-Fi via gf3-wifi.service (not ordered before network.target).
+  WI-FI POWER-SAVE: follows the power source (gf3-wifi-ps via udev): OFF on USB/charger, ON on battery
+    (inbound Wi-Fi ssh then slow/flaky). Force always-off: touch /etc/gf3-wifi-ps-off.  No suspend on lid close.

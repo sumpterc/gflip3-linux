@@ -1,0 +1,13 @@
+[Unit]
+Description=GF3 Wi-Fi (wpa_supplicant on wlan0, not ordered before network.target)
+BindsTo=sys-subsystem-net-devices-wlan0.device
+After=sys-subsystem-net-devices-wlan0.device
+
+[Service]
+Type=simple
+ExecStart=/sbin/wpa_supplicant -c/etc/wpa_supplicant/wpa_supplicant-wlan0.conf -iwlan0
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+
+[Install]
+WantedBy=sys-subsystem-net-devices-wlan0.device

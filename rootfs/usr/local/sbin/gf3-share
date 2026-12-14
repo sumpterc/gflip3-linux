@@ -1,0 +1,48 @@
+#!/bin/sh
+# gf3-share on|off|status|replug [--no-replug]
+# USB tethering: the host on the USB cable (NCM, Linux/macOS) gets internet through the phone's Wi-Fi.
+# OFF by default and after every reboot (state lives in /run).  ON = networkd NAT (iptables backend) from
+# usb0 -> uplink, DHCP advertises 172.16.42.1 as router + DNS (systemd-resolved stub on 172.16.42.1).
+# Management access (ssh root@172.16.42.1, ACM console) works in both states.
+# The USB gadget is re-enumerated ~2 s after a change so the host re-runs DHCP (an ssh-over-USB session drops);
+# --no-replug skips that (host picks up the change at lease renewal, <= 10 min).
+set -eu
+ND=/run/systemd/network/10-usb-gadget.network.d; RD=/run/systemd/resolved.conf.d
+G=/sys/kernel/config/usb_gadget/g1
+replug() {
+  [ "${1:-}" = --no-replug ] && return 0
+  udc=$(cat $G/UDC 2>/dev/null || true); [ -n "$udc" ] || return 0
+  systemd-run --quiet --on-active=2 --unit="gf3-share-replug-$$" /bin/sh -c "echo '' > $G/UDC; sleep 1; echo $udc > $G/UDC"
+}
+state() { [ -f $ND/share.conf ] && echo on || echo off; }
+case "${1:-status}" in
+  on)
+    mkdir -p $ND $RD
+    cat > $ND/share.conf <<C
+[Network]
+IPMasquerade=ipv4
+IPForward=ipv4
+[DHCPServer]
+EmitRouter=yes
+EmitDNS=yes
+DNS=172.16.42.1
+DefaultLeaseTimeSec=600
+MaxLeaseTimeSec=600
+C
+    printf '[Resolve]\nDNSStubListenerExtra=172.16.42.1\n' > $RD/gf3-share.conf
+    systemctl restart systemd-resolved   # disabled at boot; runs only while sharing
+    networkctl reload; networkctl reconfigure usb0
+    echo "share: on (uplink: $(ip -4 route show default | awk '{print $5; exit}'))"; replug "${2:-}" ;;
+  off)
+    rm -f $ND/share.conf $RD/gf3-share.conf
+    systemctl stop systemd-resolved
+    networkctl reload; networkctl reconfigure usb0
+    sysctl -qw net.ipv4.ip_forward=0
+    echo "share: off"; replug "${2:-}" ;;
+  status)
+    s=$(state); echo "$s"
+    [ "$s" = on ] && { echo "forward=$(cat /proc/sys/net/ipv4/ip_forward) uplink=$(ip -4 route show default | awk '{print $5; exit}')"; iptables-save 2>/dev/null | grep -i masq || true; } ; true ;;
+  replug)
+    replug; echo "share: USB replug in ~2 s ($(state))" ;;
+  *) echo "usage: gf3-share on|off|status|replug [--no-replug]" >&2; exit 1 ;;
+esac

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D · Console+ — Settings › USB</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="artboard" data-cid="c1">
+  <div class="devices" data-cid="c2">
+    <div class="device" data-cid="c3">
+      <div class="device-label" data-cid="c4">Inner · 240×320 · shown 2×</div>
+      <div class="bezel" data-cid="c5">
+        <div class="scr-wrap" data-cid="c6"><div class="screen t-console t-d" data-cid="c7">
+<div class="row inv" data-cid="c8"> USB share · off       14:32</div>
+<div class="row" data-cid="c9"> </div>
+<div class="row" data-cid="c10"> <span class="dim" data-cid="c11">iface   </span> usb0 (NCM)</div>
+<div class="row" data-cid="c12"> <span class="dim" data-cid="c13">address </span> 172.16.42.1/24</div>
+<div class="row" data-cid="c14"> <span class="dim" data-cid="c15">uplink  </span> wlan0 <span class="ok" data-cid="c16">Bluebird</span></div>
+<div class="row" data-cid="c17"> <span class="dim" data-cid="c18">client  </span> <span class="ok" data-cid="c19">mbp</span>, ssh</div>
+<div class="row" data-cid="c20"> <span class="dim" data-cid="c21">dhcp    </span> 1 lease, 10 min</div>
+<div class="row" data-cid="c22"> <span class="dim" data-cid="c23">nat     </span> off</div>
+<div class="row" data-cid="c24"> <span class="dim" data-cid="c25">up      </span> 2 d 4 h</div>
+<div class="row" data-cid="c26"> </div>
+<div class="row dim" data-cid="c27">── actions ──────────────────</div>
+<div class="row sel" data-cid="c28"> 1  Turn sharing on          </div>
+<div class="row warn" data-cid="c29">    USB replugs in ~2 s;</div>
+<div class="row warn" data-cid="c30">    mbp's ssh will drop.</div>
+<div class="row" data-cid="c31"> <span class="warn" data-cid="c32">2</span>  Replug USB now</div>
+<div class="row" data-cid="c33"> <span class="warn" data-cid="c34">3</span>  Last 20 log lines</div>
+<div class="row" data-cid="c35"> </div>
+<div class="row dim" data-cid="c36"> runs: gf3-share on</div>
+<div class="row" data-cid="c37"> </div>
+<div class="row inv" data-cid="c38"> Back          Do            </div>
+        </div></div>
+        <div class="keys-strip" data-cid="c39"><span data-cid="c40">F1 Back</span><span data-cid="c41">OK Do</span><span data-cid="c42">1–3 Do now</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes" data-cid="c43">
+    <div data-cid="c44">
+      <div class="eyebrow" data-cid="c45"><b data-cid="c46">D · Console+</b>Settings › USB share</div>
+      <h1 data-cid="c47">Subsystem page with quick actions</h1>
+      <p class="lede" data-cid="c48">This is the earlier subsystem page with the tab bar removed. The title line carries the name and state, and the freed rows hold a fuller readout (DHCP lease, NAT). Every line is 29 columns or fewer, so nothing clips. The selected action's consequence is spelled out under it, and the exact command it runs is shown below the actions.</p>
+    </div>
+    <div data-cid="c49">
+      <h2 data-cid="c50">Keys</h2>
+      <div class="keymap" data-cid="c51">
+        <kbd data-cid="c52">1–3</kbd><span data-cid="c53">Run that action at once</span>
+        <kbd data-cid="c54">UP/DN</kbd><span data-cid="c55">Move between actions; OK runs</span>
+        <kbd data-cid="c56">F1 / MENU</kbd><span data-cid="c57">Back to the Settings list</span>
+      </div>
+    </div>
+    <div data-cid="c58">
+      <h2 data-cid="c59">Same layout for</h2>
+      <div class="keymap" data-cid="c60">
+        <kbd data-cid="c61">Wi-Fi</kbd><span data-cid="c62">SSID, IP, signal · Join, Forget, Power save</span>
+        <kbd data-cid="c63">Modem</kbd><span data-cid="c64">remoteproc, SIM · Start (~6 s), Stop</span>
+        <kbd data-cid="c65">SSH</kbd><span data-cid="c66">dropbear, sessions · Stop, Kick session</span>
+        <kbd data-cid="c67">Display</kbd><span data-cid="c68">blank timer, lid · Screen off ‹ ›</span>
+      </div>
+    </div>
+    <div data-cid="c69">
+      <h2 data-cid="c70">Budget · this screen</h2>
+      <table class="budget" data-cid="c71">
+        <tr data-cid="c72"><td data-cid="c73">Readout<small data-cid="c74">networkctl status usb0 + /run/systemd/network, read on open</small></td><td class="n" data-cid="c75">≈ 16 KB</td></tr>
+        <tr data-cid="c76"><td data-cid="c77">Action table<small data-cid="c78">3 × label, consequence, command</small></td><td class="n" data-cid="c79">&lt; 1 KB</td></tr>
+        <tr class="total" data-cid="c80"><td data-cid="c81">gf3-shell resident</td><td class="n" data-cid="c82">≈ 2.8 MB</td></tr>
+      </table>
+    </div>
+    <p class="fine" data-cid="c83"><span class="newtag" data-cid="c84">new</span> The actions call gf3-share on|off and its replug (source/rootfs/usr/local/sbin/gf3-share), and the log comes from journalctl.</p>
+  </div>
+</div>
+</body>
+</html>

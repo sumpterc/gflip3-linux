@@ -1,0 +1,50 @@
+#!/bin/sh
+# gf3-bt on|off|status|devices|scan [s]|pair MAC|connect MAC|disconnect MAC|forget MAC|boot
+# Bluetooth (wcn36xx BT over SMD, bluez + bluez-alsa).  The on/off choice persists across reboots
+# (/var/lib/gf3-bt/on); bluetoothd's AutoEnable is off so nothing powers the radio behind our back.
+# wcn36xx BT has no public address, so the controller comes up "unconfigured" and bluez ignores it:
+# `boot` (gf3-bt-addr.service, started by udev when hci0 appears) gives it a stable locally-administered
+# address next to the Wi-Fi MAC (02:67:66:33:01:01), then restores the saved power state.
+# Output of status/devices/scan is line-oriented for gf3-shell:
+#   status:  powered=yes|no addr=XX:.. connected=N      devices: MAC paired|- connected|- name
+set -eu
+ADDR=02:67:66:33:01:02; ST=/var/lib/gf3-bt; mkdir -p $ST
+mac() { echo "${1:-}" | grep -qiE '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' || { echo "gf3-bt: bad MAC '${1:-}'" >&2; exit 2; }; }
+bctl() { bluetoothctl --timeout "${T:-10}" "$@" 2>&1 | sed 's/\x1b\[[0-9;]*m//g; /^\[[A-Z]*\]/d; /^Agent/d'; }
+powered() { bluetoothctl show 2>/dev/null | grep -q 'Powered: yes' && echo yes || echo no; }
+power() {   # wait for bluetoothd to pick the controller up (just configured / just started)
+  for _ in 1 2 3 4 5 6 7 8 9 10; do bluetoothctl list 2>/dev/null | grep -q Controller && break; sleep 0.5; done
+  bluetoothctl power "$1" >/dev/null
+}
+devlist() {
+  bluetoothctl devices 2>/dev/null | while read -r _ m name; do
+    i=$(bluetoothctl info "$m" 2>/dev/null)
+    p=-; echo "$i" | grep -q 'Paired: yes' && p=paired
+    c=-; echo "$i" | grep -q 'Connected: yes' && c=connected
+    echo "$m $p $c ${name:-$m}"
+  done
+}
+case "${1:-status}" in
+  boot)
+    btmgmt info 2>/dev/null | grep -q '^hci0:' || btmgmt --index 0 public-addr $ADDR >/dev/null
+    [ -f $ST/on ] && power on; true ;;
+  on)  touch $ST/on; power on; echo "bt: on" ;;
+  off) rm -f $ST/on; bluetoothctl power off >/dev/null 2>&1 || true; echo "bt: off" ;;
+  status)
+    n=$(devlist | grep -c ' connected ' || true)
+    echo "powered=$(powered) addr=$ADDR connected=$n" ;;
+  devices) devlist ;;
+  scan)   # prints newly seen devices that have a name; T = seconds
+    [ "$(powered)" = yes ] || { echo "gf3-bt: off" >&2; exit 1; }
+    T=${2:-10} bctl scan on >/dev/null || true
+    devlist | grep -vE '^([0-9A-F]{2}:){5}[0-9A-F]{2} - - ([0-9A-F]{2}-){5}[0-9A-F]{2}$' ;;
+  pair)   # gf3-shell is the default agent: codes/questions appear on the phone screen; then trust + connect
+    mac "${2:-}"; T=${3:-45}
+    bluetoothctl info "$2" >/dev/null 2>&1 || { T=15 bctl scan on >/dev/null || true; }   # must be discovered first
+    bluetoothctl --timeout "$T" pair "$2" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Pairing successful|Failed|not available' || true
+    bctl trust "$2" >/dev/null; bctl connect "$2" | grep -E 'successful|Failed' || true ;;
+  connect)    mac "${2:-}"; bctl connect "$2" | grep -E 'successful|Failed|not available' || true ;;
+  disconnect) mac "${2:-}"; bctl disconnect "$2" | grep -E 'Successful|Failed|not available' || true ;;
+  forget)     mac "${2:-}"; bctl remove "$2" | grep -E 'removed|not available' || true ;;
+  *) echo "usage: gf3-bt on|off|status|devices|scan [s]|pair MAC|connect MAC|disconnect MAC|forget MAC" >&2; exit 1 ;;
+esac

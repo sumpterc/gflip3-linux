@@ -1,0 +1,125 @@
+/* Shared artboard frame + the three screen themes (A Console, B Pixel, C Classic).
+   Phone screens are authored at native 240×320 (15rem × 20rem) and shown at 2×. */
+:root {
+  --page-bg: #e9eaec;
+  --ink: #17191c;
+  --ink-2: #4a4f57;
+  --ink-3: #6b717a;
+  --rule: #cfd2d7;
+  --bezel: #1b1d20;
+  --bezel-2: #2a2d31;
+  --tag: #ffffff;
+  --mono: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  --sans: ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 90rem; height: 56.25rem; }
+body { background: var(--page-bg); color: var(--ink); font-family: var(--sans); overflow: hidden; }
+
+/* ---------- artboard frame ---------- */
+.artboard { padding: 2.25rem 3rem; display: grid; grid-template-columns: auto 1fr; gap: 3rem; height: 100%; }
+.devices { display: flex; gap: 2rem; align-items: flex-start; }
+.device { display: flex; flex-direction: column; gap: 0.62rem; }
+.device-label { font: 600 0.75rem/1rem var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.bezel { background: var(--bezel); border-radius: 1.5rem; padding: 1.25rem; box-shadow: 0 0.06rem 0 var(--bezel-2) inset, 0 1.25rem 2.5rem rgba(0,0,0,0.18); }
+.bezel.lid { border-radius: 1.25rem; padding: 1rem; }
+.scr-wrap { width: 30rem; height: 40rem; overflow: hidden; border-radius: 0.25rem; }
+.scr-wrap.lid { width: 16rem; height: 16rem; }
+.screen { width: 15rem; height: 20rem; transform: scale(2); transform-origin: 0 0; overflow: hidden; position: relative; }
+.screen.lid { width: 8rem; height: 8rem; }
+.keys-strip { display: flex; justify-content: space-between; padding: 0.75rem 0.5rem 0; color: #9aa0a8; font: 500 0.75rem/1rem var(--sans); }
+.keys-strip span { background: var(--bezel-2); border-radius: 0.5rem; padding: 0.31rem 0.62rem; }
+
+.notes { display: flex; flex-direction: column; gap: 1.5rem; padding-top: 0.25rem; max-width: 34rem; }
+.eyebrow { font: 700 0.75rem/1rem var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+.eyebrow b { color: var(--ink); background: var(--tag); border: 0.06rem solid var(--rule); border-radius: 0.31rem; padding: 0.12rem 0.44rem; margin-right: 0.44rem; }
+h1 { font: 700 1.75rem/2.12rem var(--sans); letter-spacing: -0.01em; margin-top: 0.5rem; }
+.lede { font: 400 0.94rem/1.44rem var(--sans); color: var(--ink-2); margin-top: 0.5rem; }
+h2 { font: 700 0.75rem/1rem var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 0.62rem; }
+.keymap { display: grid; grid-template-columns: auto 1fr; gap: 0.38rem 0.75rem; font: 400 0.88rem/1.25rem var(--sans); color: var(--ink-2); }
+kbd { font: 600 0.75rem/1.25rem var(--mono); color: var(--ink); background: #fff; border: 0.06rem solid var(--rule); border-bottom-width: 0.12rem; border-radius: 0.31rem; padding: 0 0.44rem; display: inline-block; min-width: 2.5rem; text-align: center; }
+table.budget { width: 100%; border-collapse: collapse; font: 400 0.88rem/1.25rem var(--sans); }
+table.budget td { padding: 0.38rem 0; border-bottom: 0.06rem solid var(--rule); color: var(--ink-2); vertical-align: top; }
+table.budget td.n { text-align: right; font-family: var(--mono); font-size: 0.81rem; color: var(--ink); white-space: nowrap; padding-left: 1rem; }
+table.budget tr.total td { border-bottom: 0; border-top: 0.12rem solid var(--ink); font-weight: 700; color: var(--ink); padding-top: 0.5rem; }
+table.budget small { display: block; color: var(--ink-3); font-size: 0.75rem; line-height: 1rem; }
+.fine { font: 400 0.75rem/1.12rem var(--sans); color: var(--ink-3); }
+.newtag { display: inline-block; font: 700 0.62rem/1rem var(--sans); letter-spacing: 0.06em; text-transform: uppercase; background: #fff3c4; color: #6b4e00; border-radius: 0.25rem; padding: 0 0.31rem; margin-left: 0.25rem; vertical-align: 0.06rem; }
+
+/* ---------- A · Console: 30×20 cell grid, 8×16 font ---------- */
+/* 4 px side margins on every console screen; Menlo pinned so block/box glyphs share one width; 0.8rem → 30 cols ≈ 231 px,
+   which fills the 232 px between the margins. Inverse bars still run edge to edge. */
+.t-console { background: #0a0a0a; color: #d6d6d6; font: 400 0.8rem/1rem Menlo, "DejaVu Sans Mono", "Liberation Mono", monospace; letter-spacing: 0; padding: 0 0.25rem; }
+.t-console .row { height: 1rem; white-space: pre; overflow: hidden; }
+.t-console .inv { background: #d6d6d6; color: #0a0a0a; }
+.t-console .row.inv { margin: 0 -0.25rem; padding: 0 0.25rem; }
+.t-console .dim { color: #8c8c8c; }
+.t-console .ok { color: #7fd962; }
+.t-console .warn { color: #f2b63c; }
+.t-console .hl { color: #ffffff; }
+.t-console .sel { background: #f2b63c; color: #0a0a0a; }
+.t-console .big { font-size: 2.5rem; line-height: 3rem; letter-spacing: -0.04em; color: #fff; }
+.t-console.lid { font-size: 0.78rem; } /* 16 cols × 7.5 px = 120 px between the lid's 4 px margins */
+
+/* ---------- B · Pixel: flat dark, one accent ---------- */
+.t-pixel { background: #0f1317; color: #e6eaee; font: 400 0.75rem/1rem var(--sans); }
+.t-pixel .status { height: 1.12rem; display: flex; align-items: center; justify-content: space-between; padding: 0 0.38rem; font: 600 0.62rem/1rem var(--sans); color: #aab3bc; }
+.t-pixel .status .r { display: flex; gap: 0.31rem; align-items: center; }
+.t-pixel .soft { position: absolute; left: 0; right: 0; bottom: 0; height: 1.38rem; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 0.44rem; border-top: 0.06rem solid #222a31; font: 600 0.69rem/1rem var(--sans); color: #e6eaee; background: #0f1317; }
+.t-pixel .soft .c { color: #45d6a8; text-transform: uppercase; letter-spacing: 0.04em; }
+.t-pixel .soft .rt { text-align: right; }
+.t-pixel .acc { color: #45d6a8; }
+.t-pixel .mut { color: #8d98a3; }
+.t-pixel .list { padding: 0.25rem 0.31rem; }
+.t-pixel .item { display: flex; align-items: center; gap: 0.44rem; height: 1.5rem; padding: 0 0.38rem; border-radius: 0.25rem; font-size: 0.75rem; }
+.t-pixel .item .num { width: 0.75rem; font: 600 0.62rem/1rem var(--mono); color: #8d98a3; }
+.t-pixel .item .val { margin-left: auto; color: #8d98a3; font-size: 0.66rem; }
+.t-pixel .item.sel { background: #45d6a8; color: #07120e; }
+.t-pixel .item.sel .num, .t-pixel .item.sel .val { color: #07120e; }
+.t-pixel .sect { font: 700 0.56rem/1rem var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: #8d98a3; padding: 0.25rem 0.69rem 0; }
+
+/* ---------- C · Classic: light feature-phone ---------- */
+.t-classic { background: #ffffff; color: #15181d; font: 400 0.75rem/1rem var(--sans); }
+.t-classic .status { height: 1.12rem; display: flex; align-items: center; justify-content: space-between; padding: 0 0.31rem; background: #1846c4; color: #fff; font: 600 0.62rem/1rem var(--sans); }
+.t-classic .status .r { display: flex; gap: 0.31rem; align-items: center; }
+.t-classic .title { height: 1.5rem; display: flex; align-items: center; justify-content: center; font: 700 0.81rem/1rem var(--sans); background: #e8eefc; color: #102f86; border-bottom: 0.06rem solid #c9d5f5; }
+.t-classic .soft { position: absolute; left: 0; right: 0; bottom: 0; height: 1.5rem; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 0.44rem; background: #eceef2; border-top: 0.06rem solid #cdd1d8; font: 700 0.72rem/1rem var(--sans); }
+.t-classic .soft .c { color: #1846c4; }
+.t-classic .soft .rt { text-align: right; }
+.t-classic .mut { color: #5b6370; }
+
+/* ---------- D · Console+: A's text grid + B's list rows (builds on .t-console) ---------- */
+.t-console svg { display: block; shape-rendering: crispEdges; }
+.d-list { padding: 0.12rem 0; }
+.d-item { display: flex; align-items: center; gap: 0.5rem; height: 1.44rem; padding: 0 0.38rem; white-space: pre; }
+.d-item .num { color: #f2b63c; width: 0.5rem; }
+.d-item .g { width: 0.62rem; height: 0.62rem; flex: none; fill: #d6d6d6; }
+.d-item .val { margin-left: auto; color: #8c8c8c; }
+.d-item.sel { background: #f2b63c; color: #0a0a0a; }
+.d-item.sel .num, .d-item.sel .val { color: #0a0a0a; }
+.d-item.sel .g { fill: #0a0a0a; }
+.d-sect { color: #8c8c8c; height: 1rem; white-space: pre; overflow: hidden; }
+.t-console .row.inv.d-soft { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 0 0.25rem; }
+/* D: rows never wrap; content is written to ≤ 30 cols (font + margins set on .t-console above). */
+.t-d .row, .t-d .d-item, .t-d .d-sect { white-space: pre; overflow: hidden; }
+.t-d .d-item .name { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.t-d .d-item .val { flex: none; }
+
+/* ---------- E · Bold: dark, large type, warm white + one red ---------- */
+.t-e { background: #000000; color: #f2efe8; font: 500 0.94rem/1.25rem var(--sans); }
+.t-e svg { display: block; shape-rendering: crispEdges; }
+.t-e .status { height: 1.25rem; display: flex; align-items: center; justify-content: space-between; padding: 0 0.44rem; border-bottom: 0.12rem solid #f2efe8; font: 700 0.69rem/1rem var(--sans); }
+.t-e .status .r { display: flex; gap: 0.31rem; align-items: center; }
+.t-e .soft { position: absolute; left: 0; right: 0; bottom: 0; height: 1.62rem; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 0.5rem; background: #f2efe8; color: #000; font: 700 0.75rem/1rem var(--sans); }
+.t-e .soft .c { text-transform: uppercase; letter-spacing: 0.06em; }
+.t-e .soft .rt { text-align: right; }
+.t-e .mut { color: #a39e93; }
+.t-e .alert { color: #ff6b5e; }
+.t-e .item { display: flex; align-items: center; gap: 0.5rem; height: 1.94rem; padding: 0 0.5rem; border-bottom: 0.06rem solid #2a2824; font: 600 0.94rem/1rem var(--sans); }
+.t-e .item .num { width: 0.62rem; font: 700 0.75rem/1rem var(--mono); color: #a39e93; }
+.t-e .item .g { width: 0.88rem; height: 0.88rem; flex: none; fill: #f2efe8; }
+.t-e .item .val { margin-left: auto; font: 500 0.75rem/1rem var(--sans); color: #a39e93; }
+.t-e .item.sel { background: #f2efe8; color: #000; border-bottom-color: #f2efe8; }
+.t-e .item.sel .num, .t-e .item.sel .val { color: #000; }
+.t-e .item.sel .g { fill: #000; }
+.t-e .sect { font: 800 0.62rem/1rem var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: #a39e93; padding: 0.38rem 0.5rem 0.12rem; }

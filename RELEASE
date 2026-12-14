@@ -1,0 +1,18 @@
+# Published release files (release page downloads).  Check a download with:
+#   make verify-release IMG=gflip3-linux-boot.img MODULES=gflip3-linux-modules.tar.zst
+#
+# Built from this repository with `make kernel CROSS_COMPILE=arm-linux-gnueabihf-` (Debian gcc 14.2.0) and
+# `make boot`: kernel 6.12.1-msm8916+ at kernel/BASE_COMMIT + patches/, device tree, initramfs, signed with
+# the public AOSP verity test key.  The modules archive is from the same kernel build.
+#
+# TEST STATUS - read before flashing:
+#   * This exact boot image has NOT yet been booted on a phone.
+#   * Its device tree is byte-identical to the one in the last image run on the reference phone, and its
+#     initramfs has identical file contents.
+#   * Its kernel is the same source, config and patches as the kernel run on the reference phone, but a new
+#     compile (different compiler variant, fixed neutral build identity).  The hardware-tested kernel binary
+#     is not published because it records the account and machine it was built on.
+BOOT_NAME=gflip3-linux-boot.img
+BOOT_SHA256=74d011f33a2345ea4bf75dce66a3324b3c39dc64ccd0437ddb614ef80c7a7298
+MODULES_NAME=gflip3-linux-modules.tar.zst
+MODULES_SHA256=5e421b2cbe7f8db04cdc836ded0c74f8732adf58cc40e7c6fc8e1c01c58a6296

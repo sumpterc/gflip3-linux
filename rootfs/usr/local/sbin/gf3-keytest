@@ -1,0 +1,21 @@
+#!/bin/sh
+# gf3-keytest: keypad validation harness for a human at the phone.
+#   gf3-keytest          alongside gf3-t9: tail the daemon's raw event mirror (/run/gf3-t9/raw.log) to a log + panel tty1
+#   gf3-keytest --raw    stop gf3-t9, evtest the RAW SN7326 device with timestamps (log + tty1), restart gf3-t9 on exit
+# Logs go to /data/mainline/keytest-<date>.log ; also watch `dmesg -w | grep sn7326` for raw=0x.. km=.. lines.
+LOG=/data/mainline/keytest-$(date +%Y%m%d-%H%M%S).log
+TTY=/dev/tty1
+RAW=/dev/input/by-path/platform-78b6000.i2c-event
+echo "gf3-keytest: logging to $LOG (Ctrl-C to stop)" | tee -a $LOG
+if [ "${1:-}" = "--raw" ]; then
+  systemctl stop gf3-t9; trap 'systemctl start gf3-t9; echo "gf3-t9 restarted"' EXIT INT TERM
+  echo "RAW MODE: T9 paused; press pad keys" > $TTY
+  evtest $RAW 2>&1 | while IFS= read -r l; do
+    printf "%s %s\n" "$(date +%T.%3N)" "$l" >> $LOG
+    case "$l" in *"type 1 (EV_KEY)"*) k=$(echo "$l" | sed -n 's/.*(\(KEY_[A-Z0-9_]*\)), value \([012]\).*/\1 \2/p'); [ -n "$k" ] && echo "key: $k" | tee $TTY ;; esac
+  done
+else
+  [ -f /run/gf3-t9/raw.log ] || { echo "no /run/gf3-t9/raw.log - is gf3-t9 running?"; exit 1; }
+  echo "T9 MODE: type on the pad; status bar shows mode/pending" > $TTY
+  tail -n0 -F /run/gf3-t9/raw.log | while IFS= read -r l; do echo "$l" >> $LOG; echo "$l" | cut -c1-60 > $TTY; echo "$l"; done
+fi

@@ -1,0 +1,84 @@
+#!/bin/sh
+# gf3-audio on|off|status|route speaker|headphones|earpiece|auto|mic handset|headset|volume 0-100|beep|tone|record FILE [s]
+# Onboard audio (round 19).  On MSM8909 the codec clocks belong to the modem's QDSP6, so audio needs the modem
+# running: `on` starts it if needed (and `off` stops it again only if `on` started it), then loads the
+# blacklisted codec + card modules (see /etc/modprobe.d/gf3-audio.conf, patches/0002-0003).
+# The speaker driver supply (TLMM gpio4, KaiOS spk_vreg) is held high by gf3-spkdrv.service only while the
+# speaker route is active.  Route/volume/mic persist in /var/lib/gf3-audio; "auto" = headphones when plugged.
+# status output is key=value lines (gf3-shell reads it).
+set -eu
+ST=/var/lib/gf3-audio; RUN=/run/gf3-audio; mkdir -p $ST $RUN
+CARD=gflip3; MODS="q6afe_digcdc_clk snd_soc_msm8916_digital snd_soc_msm8916_analog snd_soc_apq8016_sbc"
+get() { cat "$ST/$1" 2>/dev/null || echo "$2"; }
+cardup() { grep -q "\[$CARD *\]" /proc/asound/cards 2>/dev/null; }
+cs() { amixer -q -c $CARD cset name="$1" "$2" 2>/dev/null || echo "gf3-audio: mixer '$1' failed" >&2; }
+jack() { amixer -c $CARD cget name='Headphone Jack' 2>/dev/null | grep -q ': values=on' && echo in || echo out; }
+modem_on() { [ "$(cat /sys/class/remoteproc/remoteproc1/state 2>/dev/null)" = running ]; }
+
+route_apply() {   # $1 = speaker|headphones|earpiece|auto
+  r=$1; [ "$r" = auto ] && { [ "$(jack)" = in ] && r=headphones || r=speaker; }
+  # everything off, then the wanted path
+  cs 'SPK DAC Switch' 0; cs 'HPHL' ZERO; cs 'HPHR' ZERO; cs 'EAR_S' ZERO
+  cs 'RX1 MIX1 INP1' ZERO; cs 'RX2 MIX1 INP1' ZERO; cs 'RX3 MIX1 INP1' ZERO; cs 'RX3 MIX1 INP2' ZERO
+  cs 'PRI_MI2S_RX Audio Mixer MultiMedia1' 1
+  case $r in
+    speaker)    cs 'RX3 MIX1 INP1' RX1; cs 'RX3 MIX1 INP2' RX2; cs 'SPK DAC Switch' 1
+                systemctl start gf3-spkdrv ;;
+    headphones) systemctl stop gf3-spkdrv; cs 'RX1 MIX1 INP1' RX1; cs 'RX2 MIX1 INP1' RX2; cs 'RDAC2 MUX' RX2
+                cs 'HPHL' Switch; cs 'HPHR' Switch ;;
+    earpiece)   systemctl stop gf3-spkdrv; cs 'RX1 MIX1 INP1' RX1; cs 'EAR_S' Switch ;;
+  esac
+  echo "$r" > $RUN/active
+}
+mic_apply() {     # handset = AMIC1 (bias 1), headset = AMIC2 (bias 2)
+  cs 'MultiMedia2 Mixer TERT_MI2S_TX' 1; cs 'CIC1 MUX' AMIC; cs 'TX1 HPF Switch' 1
+  case $1 in
+    headset) cs 'DEC1 MUX' ADC2; cs 'ADC2 MUX' INP2; cs 'ADC2 Volume' 4 ;;
+    *)       cs 'DEC1 MUX' ADC1; cs 'ADC1 Volume' 4 ;;
+  esac
+}
+vol_apply() {     # 0-100 % -> digital volume 0..96 (84 = 0 dB)
+  v=$(( $1 * 96 / 100 )); for n in 1 2 3; do cs "RX$n Digital Volume" $v; done
+}
+need_on() { cardup || { echo "gf3-audio: off (run gf3-audio on)" >&2; exit 1; }; }
+
+case "${1:-status}" in
+  on)
+    cardup && { echo "audio: on"; exit 0; }
+    if ! modem_on; then gf3-modem start >/dev/null; touch $RUN/modem-ours; fi
+    for _ in $(seq 1 30); do [ -e /sys/bus/platform/devices/4080000.remoteproc:smd-edge:apr:service@4:clock-controller ] && break; sleep 0.5; done
+    for m in $MODS; do modprobe $m; done
+    for _ in $(seq 1 20); do cardup && break; sleep 0.5; done
+    cardup || { echo "gf3-audio: card did not appear (dmesg)" >&2; exit 1; }
+    route_apply "$(get route auto)"; mic_apply "$(get mic handset)"; vol_apply "$(get volume 80)"
+    echo "audio: on ($(cat $RUN/active))" ;;
+  off)
+    systemctl stop gf3-spkdrv 2>/dev/null || true
+    for m in snd_soc_apq8016_sbc snd_soc_msm8916_analog snd_soc_msm8916_digital q6afe_digcdc_clk; do
+      rmmod $m 2>/dev/null || true; done
+    if [ -e $RUN/modem-ours ]; then gf3-modem stop >/dev/null 2>&1 || true; rm -f $RUN/modem-ours; fi
+    rm -f $RUN/active; echo "audio: off" ;;
+  status)
+    if cardup; then echo "state=on"; echo "active=$(cat $RUN/active 2>/dev/null)"; echo "jack=$(jack)"
+    else echo "state=off"; fi
+    echo "route=$(get route auto)"; echo "mic=$(get mic handset)"; echo "volume=$(get volume 80)"
+    echo "modem=$(modem_on && echo running || echo off)" ;;
+  route)
+    case "${2:-}" in speaker|headphones|earpiece|auto) ;; *) echo "route: speaker|headphones|earpiece|auto" >&2; exit 2;; esac
+    echo "$2" > $ST/route; cardup && route_apply "$2"; echo "route: $2" ;;
+  reroute)   # re-evaluate auto (jack plug/unplug)
+    cardup && [ "$(get route auto)" = auto ] && route_apply auto; cat $RUN/active 2>/dev/null || true ;;
+  mic)
+    case "${2:-}" in handset|headset) ;; *) echo "mic: handset|headset" >&2; exit 2;; esac
+    echo "$2" > $ST/mic; cardup && mic_apply "$2"; echo "mic: $2" ;;
+  volume)
+    v=${2:-}; case "$v" in ''|*[!0-9]*) echo "volume: 0-100" >&2; exit 2;; esac; [ "$v" -le 100 ] || v=100
+    echo "$v" > $ST/volume; cardup && vol_apply "$v"; echo "volume: $v" ;;
+  beep|tone)
+    need_on; f=/usr/local/share/gf3/beep.wav; [ "$1" = tone ] && f=/usr/local/share/gf3/tone.wav
+    aplay -q -D default "$f" ;;
+  record)
+    need_on; out=${2:?record FILE [seconds]}; secs=${3:-10}
+    arecord -q -D default -f S16_LE -r 48000 -c 1 -d "$secs" "$out"; echo "recorded $out" ;;
+  *) echo "usage: gf3-audio on|off|status|route R|mic M|volume N|beep|tone|record FILE [s]" >&2; exit 1 ;;
+esac

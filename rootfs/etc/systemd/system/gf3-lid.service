@@ -1,0 +1,10 @@
+[Unit]
+Description=GF3 console power: idle blank + blank on lid close
+After=systemd-vconsole-setup.service getty@tty1.service
+
+[Service]
+ExecStart=/usr/local/sbin/gf3-lid --blank-min 1
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

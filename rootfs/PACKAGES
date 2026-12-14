@@ -1,0 +1,6 @@
+# Debian packages provision.sh installs when missing (apt-get --no-install-recommends)
+bluez
+bluez-alsa-utils
+rfkill
+alsa-utils
+gpiod

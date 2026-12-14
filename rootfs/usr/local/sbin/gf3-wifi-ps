@@ -1,0 +1,14 @@
+#!/bin/sh
+# Wi-Fi power-save follows the power source (round 17, user choice):
+#   USB/charger online -> power_save OFF (Wi-Fi ssh responsive; USB link available anyway)
+#   on battery         -> power_save ON  (saves battery; inbound Wi-Fi ssh becomes slow/flaky: ~1 s RTT spikes,
+#                         first packets after idle can be lost)
+# Run by udev on wlan0 add and on pm8916-lbc-chgr change.  Override: touch /etc/gf3-wifi-ps-off (always off).
+dev=wlan0; chg=/sys/class/power_supply/pm8916-lbc-chgr/online
+[ -d /sys/class/net/$dev ] || exit 0
+want=on
+[ "$(cat $chg 2>/dev/null)" = 1 ] && want=off
+[ -e /etc/gf3-wifi-ps-off ] && want=off
+have=$(/usr/sbin/iw dev $dev get power_save 2>/dev/null | awk '{print $3}')
+[ "$have" = "$want" ] && exit 0
+/usr/sbin/iw dev $dev set power_save $want && logger -t gf3-wifi-ps "power_save $want (charger online=$(cat $chg 2>/dev/null))"

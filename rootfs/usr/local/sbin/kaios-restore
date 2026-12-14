@@ -1,0 +1,18 @@
+#!/bin/sh
+# Round 14: KaiOS has been REMOVED from this phone (system/cache/recovery wiped; backups on the Pi).
+# Writing the KaiOS boot image alone would produce a non-booting phone, so this refuses unless a KaiOS
+# system partition is present again. Full KaiOS restore = EDL multi-partition flash from the Pi:
+#   see /data/mainline/README ("Restore KaiOS").
+set -e
+SYS=/dev/disk/by-partlabel/system
+if [ "$(blkid -o value -s TYPE $SYS 2>/dev/null)" != ext4 ] || [ "$(blkid -o value -s LABEL $SYS 2>/dev/null)" != system ]; then
+  echo "kaios-restore: KaiOS system partition is not present (wiped in round 14). Refusing."
+  echo "Restore KaiOS via EDL from the Pi backups (see /data/mainline/README)."; exit 1
+fi
+IMG=/data/mainline/boot-kaios.img; WANT=e39d4a211356a45b0c1e53bc3541960c
+for u in /sys/class/block/*/uevent; do grep -q '^PARTNAME=boot$' "$u" && B=/dev/$(basename $(dirname "$u")); done
+[ -n "$B" ] || { echo "boot partition not found"; exit 1; }
+[ "$(md5sum < $IMG | cut -d' ' -f1)" = "$WANT" ] || { echo "$IMG md5 mismatch, refusing"; exit 1; }
+dd if=$IMG of=$B bs=4096 conv=fsync; sync; echo 3 > /proc/sys/vm/drop_caches
+[ "$(head -c $(stat -c %s $IMG) $B | md5sum | cut -d' ' -f1)" = "$WANT" ] || { echo "readback mismatch"; exit 1; }
+echo "boot partition now KaiOS (md5 ok)."; [ "${1:-}" = "--no-reboot" ] || { sync; reboot; }

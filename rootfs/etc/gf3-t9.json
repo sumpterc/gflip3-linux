@@ -1,0 +1,40 @@
+{
+  "_comment": "gf3-t9 config. letters/one/zero/star are the multi-tap tables; modes cycle with #; roles map pad keys (by KEY_ name or numeric code) to output keys. Physical keys first pass through FromPad (go/t9): left soft = KEY_MENU (role ESC), right soft = KEY_BACK -> 48 (role CTRL-C: interrupt / clear the line), END/power = backspace. 30/48 are also sent by two other pad keys (KEY_A/KEY_B).",
+  "hold_ms": 600,
+  "input": "/dev/input/by-path/platform-78b6000.i2c-event",
+  "letters": {
+    "2": "abc",
+    "3": "def",
+    "4": "ghi",
+    "5": "jkl",
+    "6": "mno",
+    "7": "pqrs",
+    "8": "tuv",
+    "9": "wxyz"
+  },
+  "modes": [
+    "Abc",
+    "abc",
+    "ABC",
+    "123"
+  ],
+  "one": ".,?!-'1",
+  "raw_log": "/run/gf3-t9/raw.log",
+  "roles": {
+    "30": "F1",
+    "48": "CTRL-C",
+    "CAMERA": "CAMERA",
+    "DOWN": "DOWN",
+    "LEFT": "LEFT",
+    "MENU": "ESC",
+    "OK": "ENTER",
+    "RIGHT": "RIGHT",
+    "SEND": "TAB",
+    "UP": "UP"
+  },
+  "star": ".,@/:-_?!*#+=&()'\"",
+  "start_mode": "Abc",
+  "status_tty": "/dev/tty1",
+  "timeout_ms": 800,
+  "zero": " "
+}

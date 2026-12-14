@@ -1,0 +1,8 @@
+# GF3: wcn36xx comes up with an all-zero MAC (no MAC in NV/DT); use a fixed locally-administered one (change it if you run more than one phone on a network)
+[Match]
+OriginalName=wlan0
+Driver=wcn36xx
+
+[Link]
+NamePolicy=kernel
+MACAddress=02:67:66:33:01:01

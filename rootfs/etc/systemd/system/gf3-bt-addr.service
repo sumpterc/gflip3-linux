@@ -1,0 +1,8 @@
+[Unit]
+Description=GF3: give wcn36xx BT a public address, restore saved BT power state
+After=bluetooth.service
+Wants=bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/gf3-bt boot

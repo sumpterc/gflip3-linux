@@ -1,0 +1,68 @@
+#!/bin/bash
+# gf3 - Pi-side helper for the Alcatel Go Flip 3 (Linux).  USB link first (ssh host "gf3"), Wi-Fi fallback ("gf3w").
+set -euo pipefail
+REPO=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+SIGNER=${GF3_SIGNER:-${GF3_AOSP:-$REPO/build/boot_editor_v15_r1/aosp}/boot_signer/build/libs/boot_signer.jar}
+SNAPDIR=${GF3_SNAPDIR:-$REPO/build/snapshots}
+SSHO=(-o BatchMode=yes)
+
+host() {  # pick a reachable link once per invocation
+  if [ -n "${GF3_HOST:-}" ]; then echo "$GF3_HOST"; return; fi
+  for h in gf3 gf3w; do ssh "${SSHO[@]}" -o ConnectTimeout=3 "$h" true 2>/dev/null && { echo "$h"; return; }; done
+  echo "gf3: phone unreachable over USB (ssh host gf3, 172.16.42.1) and Wi-Fi (ssh host gf3w)" >&2; exit 2
+}
+run() { ssh "${SSHO[@]}" "$H" "$@"; }
+
+is_signed() { java -jar "$SIGNER" -verify "$1" 2>&1 | grep -q 'Signature is VALID'; }
+
+usage() { cat <<U
+usage: gf3 <command> [args]
+  sh [CMD...]          interactive shell, or run CMD on the phone
+  status               uptime, battery, failed units, p23 md5, link in use
+  push SRC DST         copy a local file to the phone (no sftp needed)
+  pull SRC DST         copy a phone file to the Pi
+  log [ARGS]           journalctl -f on the phone (extra args passed through)
+  snapshot [NAME]      frozen, fsck-checked image of the rootfs -> $SNAPDIR/NAME.ext4
+  flash-boot IMG [--reboot]
+                       write a SIGNED boot image to p23: refuses unsigned images, saves the current p23
+                       to $SNAPDIR first, reads back and compares md5
+  share on|off|status  USB tethering on the phone (see gf3-share)
+U
+}
+
+cmd=${1:-help}; shift || true
+case "$cmd" in
+  help|-h|--help) usage; exit 0 ;;
+esac
+H=$(host)
+case "$cmd" in
+  sh) if [ $# -eq 0 ]; then exec ssh "$H"; else run "$@"; fi ;;
+  status) echo "link: $H"; run 'echo "kernel $(uname -r), $(uptime -p)"; echo "battery $(cat /sys/class/power_supply/*battery*/capacity 2>/dev/null || cat /sys/class/power_supply/*/capacity | head -1)% $(cat /sys/class/power_supply/*/status | head -1)"; echo "system: $(systemctl is-system-running)"; systemctl --failed --no-legend; echo "mem: $(free -m | awk "/Mem/{print \$3\"/\"\$2\" MiB used\"}")  rootfs: $(df -h / | awk "NR==2{print \$3\"/\"\$2}")"; command -v gf3-share >/dev/null && echo "share: $(gf3-share status)"; echo "p23 md5 (signed size): $(head -c $(stat -c %s /data/mainline/boot-current.img 2>/dev/null || echo 6678528) /dev/disk/by-partlabel/boot | md5sum | cut -c1-32)"' ;;
+  push) [ $# -eq 2 ] || { usage; exit 1; }; run "cat > '$2'" < "$1"; run "md5sum '$2'" ; md5sum "$1" ;;
+  pull) [ $# -eq 2 ] || { usage; exit 1; }; run "cat '$1'" > "$2"; md5sum "$2" ;;
+  log) exec ssh "$H" journalctl -f "$@" ;;
+  snapshot)
+    mkdir -p "$SNAPDIR"; out="$SNAPDIR/${1:-rootfs-$(date +%Y%m%d-%H%M%S)}.ext4"
+    [ ! -e "$out" ] || { echo "exists: $out" >&2; exit 1; }
+    # a transient timer thaws / after 4 min even if this ssh session dies mid-copy
+    run 'sync; systemd-run --quiet --on-active=240 --unit=gf3-unfreeze /usr/sbin/fsfreeze -u /; fsfreeze -f / && dd if=/dev/loop0 bs=4M status=none; rc=$?; fsfreeze -u /; systemctl stop gf3-unfreeze.timer 2>/dev/null; exit $rc' > "$out"
+    e2fsck -fn "$out" >/dev/null 2>&1 || { echo "WARNING: e2fsck reported problems on $out" >&2; }
+    md5sum "$out" | tee "$out.md5" ;;
+  flash-boot)
+    img=${1:?image}; reboot=${2:-}
+    is_signed "$img" || { echo "REFUSING: $img is not AOSP-verity signed (stock LK would tamper-assert into 9008)" >&2; exit 1; }
+    sz=$(stat -c %s "$img"); want=$(md5sum < "$img" | cut -c1-32)
+    [ "$sz" -le $((16*1024*1024)) ] || { echo "image too large for p23" >&2; exit 1; }
+    mkdir -p "$SNAPDIR"; prev="$SNAPDIR/p23-before-$(date +%Y%m%d-%H%M%S).img"
+    run 'cat /dev/disk/by-partlabel/boot' > "$prev"; echo "saved current p23 -> $prev"
+    run "cat > /data/mainline/boot-incoming.img" < "$img"
+    run "set -e; test \$(md5sum < /data/mainline/boot-incoming.img | cut -c1-32) = $want
+         dd if=/data/mainline/boot-incoming.img of=/dev/disk/by-partlabel/boot bs=1M conv=fsync status=none
+         echo 3 > /proc/sys/vm/drop_caches
+         got=\$(head -c $sz /dev/disk/by-partlabel/boot | md5sum | cut -c1-32)
+         [ \$got = $want ] || { echo READBACK-MISMATCH \$got; exit 1; }
+         mv /data/mainline/boot-incoming.img /data/mainline/boot-current.img; echo p23 readback OK $want"
+    [ "$reboot" = --reboot ] && { run 'systemctl reboot' || true; echo "rebooting"; } ;;
+  share) run gf3-share "$@" ;;
+  *) usage; exit 1 ;;
+esac

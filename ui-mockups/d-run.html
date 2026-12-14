@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D · Console+ — Run + T9</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  .cur { background: #f2b63c; color: #0a0a0a; text-decoration: underline; }
+  .d-item .val { font-size: 0.75rem; }
+</style>
+</head>
+<body>
+<div class="artboard" data-cid="c1">
+  <div class="devices" data-cid="c2">
+    <div class="device" data-cid="c3">
+      <div class="device-label" data-cid="c4">Inner · 240×320 · shown 2×</div>
+      <div class="bezel" data-cid="c5">
+        <div class="scr-wrap" data-cid="c6"><div class="screen t-console t-d" data-cid="c7">
+<div class="row inv" data-cid="c8"> Run                    14:32</div>
+          <div class="d-list" data-cid="c9">
+            <div class="d-item sel" data-cid="c10"><span class="num" data-cid="c11">1</span>free -m<span class="val" data-cid="c12">14:32</span></div>
+            <div class="d-item" data-cid="c13"><span class="num" data-cid="c14">2</span>gf3-share status<span class="val" data-cid="c15">14:05</span></div>
+            <div class="d-item" data-cid="c16"><span class="num" data-cid="c17">3</span>networkctl</div>
+            <div class="d-item" data-cid="c18"><span class="num" data-cid="c19">4</span>systemctl --failed</div>
+            <div class="d-item" data-cid="c20"><span class="num" data-cid="c21">5</span>journalctl -n20</div>
+            <div class="d-item" data-cid="c22"><span class="num" data-cid="c23">6</span>gf3-modem start</div>
+          </div>
+<div class="row dim" data-cid="c24">── out · exit <span class="ok" data-cid="c25">0</span> · 0.02 s ─────</div>
+<div class="row dim" data-cid="c26">       total   used   free</div>
+<div class="row" data-cid="c27">Mem:     370    118    164</div>
+<div class="row" data-cid="c28">Swap:      0      0      0</div>
+<div class="row dim" data-cid="c29">── new · <span class="warn" data-cid="c30">[abc]</span> 6: <span class="hl" data-cid="c31">[m]</span> n o ────</div>
+<div class="row" data-cid="c32"> <span class="warn" data-cid="c33">›</span> uptim<span class="cur" data-cid="c34">m</span>_</div>
+<div class="row inv d-soft" data-cid="c35"> Back         Run        Save </div>
+        </div></div>
+        <div class="keys-strip" data-cid="c36"><span data-cid="c37">F1 Back</span><span data-cid="c38">OK Run</span><span data-cid="c39">F2 Save</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes" data-cid="c40">
+    <div data-cid="c41">
+      <div class="eyebrow" data-cid="c42"><b data-cid="c43">D · Console+</b>Run + T9 entry</div>
+      <h1 data-cid="c44">Saved commands instead of a terminal</h1>
+      <p class="lede" data-cid="c45">The commands you actually run on the phone are one digit away, and the output appears in a fixed pane under the list. A single command line at the bottom handles anything new, so T9 fills one line rather than a whole terminal. Long output opens full-screen in a pager. For a real shell, ssh in over USB or Wi-Fi.</p>
+    </div>
+    <div data-cid="c46">
+      <h2 data-cid="c47">Keys</h2>
+      <div class="keymap" data-cid="c48">
+        <kbd data-cid="c49">1–6</kbd><span data-cid="c50">Run saved command at once</span>
+        <kbd data-cid="c51">UP/DN</kbd><span data-cid="c52">Select; OK runs</span>
+        <kbd data-cid="c53">DN past 6</kbd><span data-cid="c54">Command line; 2–9 multi-tap, # mode, SEND completes</span>
+        <kbd data-cid="c55">F2</kbd><span data-cid="c56">Save the typed command as the next number</span>
+        <kbd data-cid="c57">RIGHT</kbd><span data-cid="c58">Open output full-screen (less-style pager)</span>
+        <kbd data-cid="c59">MENU</kbd><span data-cid="c60">Back / cancel a running command</span>
+      </div>
+    </div>
+    <div data-cid="c61">
+      <h2 data-cid="c62">Budget · this screen</h2>
+      <table class="budget" data-cid="c63">
+        <tr data-cid="c64"><td data-cid="c65">Saved list<small data-cid="c66">/etc/gf3-shell/run, one command per line</small></td><td class="n" data-cid="c67">&lt; 1 KB</td></tr>
+        <tr data-cid="c68"><td data-cid="c69">Output buffer<small data-cid="c70">last 64 KB of stdout+stderr, then truncated</small></td><td class="n" data-cid="c71">≤ 64 KB</td></tr>
+        <tr data-cid="c72"><td data-cid="c73">Child process<small data-cid="c74">sh -c, alive only while the command runs</small></td><td class="n" data-cid="c75">transient</td></tr>
+        <tr data-cid="c76"><td data-cid="c77">Terminal emulator / pty<small data-cid="c78">none: output is plain text, ANSI stripped</small></td><td class="n" data-cid="c79">0 KB</td></tr>
+        <tr class="total" data-cid="c80"><td data-cid="c81">Whole UI: shell + t9 + lid</td><td class="n" data-cid="c82">≈ 7.5 MB</td></tr>
+      </table>
+    </div>
+    <p class="fine" data-cid="c83">Run is <span class="newtag" data-cid="c84">new</span> and replaces A's tty2 terminal. The T9 line reads gf3-t9's mode and pending letter (Engine.Status() in go/engine.go), as on A's status bar.</p>
+  </div>
+</div>
+</body>
+</html>

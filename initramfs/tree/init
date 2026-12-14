@@ -1,0 +1,64 @@
+#!/bin/busybox sh
+# GF3 init r14 (Linux-only): switch_root into Debian (/data/linux/rootfs.ext4). NEVER writes p23.
+# Flags in /data/mainline: stay (initramfs rescue shell), linux-fails (failsafe counter; >=3 -> rescue shell,
+# no automatic KaiOS restore any more). Rootfs resets linux-fails via gf3-boot-ok.service.
+/bin/busybox mkdir -p /proc /sys /tmp /mnt /dev /root /newroot
+/bin/busybox --install -s /bin 2>/dev/null
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mount -t devtmpfs devtmpfs /dev 2>/dev/null
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sysfs /sys 2>/dev/null
+mount -t configfs configfs /sys/kernel/config 2>/dev/null
+mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
+LOG=/tmp/console.log; EVID=/tmp/evid.txt; : > $EVID
+e() { echo "$*" >> $EVID; echo "$*" >> $LOG; echo "init: $*" > /dev/kmsg 2>/dev/null; }
+e "INIT r14 $(uname -r) up=$(cut -d' ' -f1 /proc/uptime) model=$(cat /proc/device-tree/model)"
+mkdir -p /sys/fs/pstore; mount -t pstore pstore /sys/fs/pstore 2>/dev/null
+mkdir -p /tmp/pstore; cp /sys/fs/pstore/* /tmp/pstore/ 2>/dev/null
+part() { for u in /sys/class/block/*/uevent; do grep -q "^PARTNAME=$1$" "$u" 2>/dev/null && { echo /dev/$(basename $(dirname $u)); return 0; }; done; return 1; }
+emit_evid() { :; }  # r14: misc is on the never-touch list; evidence = /data/mainline/boots/N + pstore
+# --- USB gadget: ACM (console) + NCM (network); stays configured across switch_root ---
+(
+  G=/sys/kernel/config/usb_gadget/g1; mkdir -p $G && cd $G || exit 0
+  echo 0x1d6b > idVendor; echo 0x0104 > idProduct
+  mkdir -p strings/0x409; echo gflip3 > strings/0x409/serialnumber; echo Alcatel > strings/0x409/manufacturer; echo "Go Flip 3 (Linux)" > strings/0x409/product
+  mkdir -p configs/c.1/strings/0x409 functions/acm.usb0 functions/ncm.usb0
+  echo "ACM+NCM" > configs/c.1/strings/0x409/configuration
+  echo 02:67:66:33:00:01 > functions/ncm.usb0/dev_addr; echo 02:67:66:33:00:02 > functions/ncm.usb0/host_addr
+  ln -s $G/functions/acm.usb0 configs/c.1/ 2>/dev/null; ln -s $G/functions/ncm.usb0 configs/c.1/ 2>/dev/null
+  i=0; while [ $i -lt 60 ]; do U=$(ls /sys/class/udc 2>/dev/null | head -n1); [ -n "$U" ] && echo "$U" > UDC && break; sleep 0.5; i=$((i+1)); done
+  echo "gadget: UDC=$(cat UDC 2>/dev/null) after $i" >> $EVID
+) &
+GPID=$!
+rescue() {
+  e "RESCUE MODE ($1)"; emit_evid
+  ( while :; do [ -c /dev/ttyGS0 ] && setsid sh -c 'exec sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1'; sleep 2; done ) &
+  while :; do sleep 60; emit_evid; done
+}
+i=0; while ! part misc >/dev/null && [ $i -lt 40 ]; do sleep 0.5; i=$((i+1)); done
+emit_evid
+U=$(part userdata); i=0; while [ -z "$U" ] && [ $i -lt 50 ]; do sleep 0.5; U=$(part userdata); i=$((i+1)); done
+[ -n "$U" ] || rescue "no userdata"
+mount -t ext4 -o rw,noatime "$U" /mnt || rescue "userdata mount failed"
+F=/mnt/mainline; mkdir -p $F/boots
+N=$(( $(cat $F/bootcount 2>/dev/null || echo 0) + 1 )); echo $N > $F/bootcount; BD=$F/boots/$N; mkdir -p $BD
+[ -n "$(ls /tmp/pstore 2>/dev/null)" ] && cp -a /tmp/pstore $BD/pstore && e "pstore rescued into boots/$N"
+cat /proc/cmdline > $BD/cmdline.txt; dmesg > $BD/dmesg-initramfs.txt
+FAILS=$(cat $F/linux-fails 2>/dev/null || echo 0); case "$FAILS" in ''|*[!0-9]*) FAILS=0;; esac
+e "boot#$N linux-fails=$FAILS"
+[ -e $F/kaios-next ] && { rm -f $F/kaios-next; e "kaios-next flag ignored: KaiOS removed (round 14); restore = EDL from Pi backups"; }
+[ -e $F/stay ] && rescue "stay flag"
+[ "$FAILS" -ge 3 ] && { echo 0 > $F/linux-fails; sync; rescue "FAILSAFE: $FAILS boots without boot-ok (counter reset; reboot to retry Debian)"; }
+IMGF=/mnt/linux/rootfs.ext4
+[ -f $IMGF ] || rescue "no $IMGF"
+echo $((FAILS + 1)) > $F/linux-fails; sync
+mount -t ext4 -o loop,rw,noatime $IMGF /newroot || rescue "rootfs loop mount failed"
+[ -e /newroot/lib/systemd/systemd ] || { umount /newroot; rescue "no systemd in rootfs"; }
+wait $GPID 2>/dev/null
+mkdir -p /newroot/data
+e "switch_root -> Debian (boot#$N) up=$(cut -d' ' -f1 /proc/uptime)"; cp $EVID $BD/evid.txt; sync
+mount --move /mnt /newroot/data
+mount --move /dev /newroot/dev
+mount --move /proc /newroot/proc
+mount --move /sys /newroot/sys
+exec switch_root /newroot /sbin/init

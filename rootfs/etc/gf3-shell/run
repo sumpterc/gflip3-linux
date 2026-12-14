@@ -1,0 +1,8 @@
+# gf3-shell Run: seed list of saved commands (one per line).  The live list is /var/lib/gf3-shell/run
+# (created on the first F2 Save / delete), so provisioning never overwrites what was saved on the phone.
+free -m
+gf3-share status
+networkctl
+systemctl --failed
+journalctl -n 20 -o cat
+gf3-modem start

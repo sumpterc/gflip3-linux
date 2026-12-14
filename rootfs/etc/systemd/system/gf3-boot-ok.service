@@ -1,0 +1,11 @@
+[Unit]
+Description=GF3: mark Linux boot OK for the initramfs failsafe
+After=multi-user.target
+RequiresMountsFor=/data
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/gf3-boot-ok
+
+[Install]
+WantedBy=multi-user.target

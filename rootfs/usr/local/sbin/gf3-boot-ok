@@ -1,0 +1,6 @@
+#!/bin/sh
+# Called by gf3-boot-ok.service: tells the initramfs failsafe this Linux boot reached multi-user.
+mkdir -p /data/mainline
+echo 0 > /data/mainline/linux-fails
+echo "$(date) boot-ok uptime=$(cut -d' ' -f1 /proc/uptime) kernel=$(uname -r)" >> /data/mainline/linux-boot-ok.log
+sync

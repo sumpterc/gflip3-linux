@@ -1,0 +1,13 @@
+[Unit]
+Description=GF3 T9 multi-tap text entry (SN7326 keypad -> uinput keyboard)
+After=systemd-udev-settle.service systemd-modules-load.service
+Wants=systemd-modules-load.service
+
+[Service]
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 50); do [ -e /dev/input/by-path/platform-78b6000.i2c-event ] && exit 0; sleep 0.2; done; exit 1'
+ExecStart=/usr/local/sbin/gf3-t9 --config /etc/gf3-t9.json
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

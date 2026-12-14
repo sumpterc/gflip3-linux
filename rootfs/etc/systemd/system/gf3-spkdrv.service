@@ -1,0 +1,7 @@
+[Unit]
+Description=GF3: hold the speaker driver supply (TLMM gpio4, KaiOS spk_vreg) on while the speaker route is active
+# started/stopped by gf3-audio; the line drops back low when gpioset exits
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/gpioset --mode=signal gpiochip0 4=1
